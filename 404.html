@@ -19,7 +19,7 @@
 <script>
 // Dirección fija: reenvía a donde esté funcionando el buscador ahora mismo.
 (async () => {
-  const base = "/alertas-subastas";
+  const base = "";
   let ruta = location.pathname.startsWith(base) ? location.pathname.slice(base.length) : location.pathname;
   if (!ruta || ruta === "/" || ruta === "/index.html") ruta = "/precios.html";
   const msg = document.getElementById("msg");

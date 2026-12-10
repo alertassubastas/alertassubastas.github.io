@@ -21,7 +21,7 @@
 (async () => {
   const base = "";
   let ruta = location.pathname.startsWith(base) ? location.pathname.slice(base.length) : location.pathname;
-  if (!ruta || ruta === "/" || ruta === "/index.html") ruta = "/precios.html";
+  if (!ruta || ruta === "/index.html") ruta = "/";
   const msg = document.getElementById("msg");
   try {
     const { url } = await (await fetch(`${base}/url.json?t=${Date.now()}`, { cache: "no-store" })).json();

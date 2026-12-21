@@ -16,7 +16,7 @@ async function api() {
   if (API !== null) return API;
   if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return (API = "");
   try {
-    const r = await fetch("/url-it.json", { cache: "no-store" });
+    const r = await fetch(`/url-it.json?t=${Date.now()}`, { cache: "no-store" });
     API = (await r.json()).url.replace(/\/+$/, "");
   } catch { API = ""; }
   return API;

@@ -54,7 +54,7 @@ let API = null;
 async function base() {
   if (API !== null) return API;
   if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return (API = "");
-  try { API = (await (await fetch("/url-it.json", { cache: "no-store" })).json()).url.replace(/\/+$/, ""); } catch { API = ""; }
+  try { API = (await (await fetch(`/url-it.json?t=${Date.now()}`, { cache: "no-store" })).json()).url.replace(/\/+$/, ""); } catch { API = ""; }
   return API;
 }
 async function chiama(rotta, opz = {}) {

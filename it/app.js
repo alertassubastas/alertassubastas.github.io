@@ -189,18 +189,20 @@ $("#altri").addEventListener("click", () => { visibili += 30; disegnaRisultati()
 let INFO = null;
 async function info() {
   try { INFO = await chiama("/api/info"); } catch { INFO = null; return; }
-  const [num, cent] = String(INFO.prezzo).split(" ");
+  const m = String(INFO.prezzo).match(/^([\d.,]+\s*€)\s*(.*)$/);
+  if (m) $("#cifra").innerHTML = `${esc(m[1])}<small>${m[2] ? "/" + esc(m[2].replace(/^al\s+/, "")) : ""}</small>`;
   if (INFO.attivo) {
     $("#iscr-occhiello").textContent = INFO.prova ? `${INFO.prova} giorni gratis` : "Avvisi Pro";
     $("#btn-iscr").textContent = INFO.prova ? `Prova ${INFO.prova} giorni gratis` : `Abbonati · ${INFO.prezzo}`;
     $("#btn-piano").textContent = INFO.prova ? `Prova ${INFO.prova} giorni gratis` : "Abbonati";
     $("#iscr-testo").textContent = "Paghi in sicurezza con Stripe. Subito dopo imposti le tue ricerche e da domani mattina ricevi gli avvisi.";
+    $("#lab-recesso").hidden = false; $("#form-iscr").recesso.required = true;
   } else if (INFO.gratis?.aperta) {
     $("#nastrino").textContent = `Gratis per i primi ${INFO.gratis.liberi}`;
     $("#btn-piano").textContent = "Prova gratis";
     $("#iscr-occhiello").textContent = `Lancio · restano ${INFO.gratis.liberi} posti gratis`;
+    $("#nota-prova").hidden = false;
   }
-  void num; void cent;
 }
 $("#form-iscr").addEventListener("submit", async (e) => {
   e.preventDefault();

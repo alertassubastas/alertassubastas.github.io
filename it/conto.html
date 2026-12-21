@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Il mio conto · Allerta Aste</title>
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
 <link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css">
 <style>
   .ricerca { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 16px; padding: 18px; margin-bottom: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -120,6 +121,7 @@ async function avvio() {
   try {
     if (q.get("sessione")) {
       const { t } = await chiama(`/api/sessione?id=${encodeURIComponent(q.get("sessione"))}`);
+      if (!t) { history.replaceState(null, "", location.pathname); $("#stato").innerHTML = "<h1 style='font-size:34px'>Pagamento riuscito, grazie!</h1><p class='sotto'>Questa email aveva già un conto: per sicurezza ti abbiamo mandato il link privato via email. Aprilo per impostare le ricerche.</p>"; return; }
       history.replaceState(null, "", `?t=${encodeURIComponent(t)}`);
       TOKEN = t;
       const pre = sessionStorage.getItem("ricerca");

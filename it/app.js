@@ -219,7 +219,7 @@ $("#form-iscr").addEventListener("submit", async (e) => {
     if (!INFO) throw new Error("Il servizio è in manutenzione: riprova tra qualche minuto.");
     if (INFO.attivo) {
       sessionStorage.setItem("ricerca", JSON.stringify(ricerca));
-      const r = await chiama("/api/checkout", { method: "POST", body: JSON.stringify({ email: f.email.value }) });
+      const r = await chiama("/api/checkout", { method: "POST", body: JSON.stringify({ email: f.email.value, recesso: f.recesso.checked }) });
       location.href = r.url;
       return;
     }

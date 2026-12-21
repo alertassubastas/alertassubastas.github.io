@@ -12,7 +12,7 @@ const params = new URLSearchParams(location.search);
 
 // ── Pro: con il link del conto si vedono i dati completi ──
 let TOKEN = null, PRO = false;
-try { if (params.get("t")) localStorage.setItem("sottostima_t", params.get("t")); TOKEN = localStorage.getItem("sottostima_t"); } catch {}
+try { if (params.get("t")) { localStorage.setItem("sottostima_t", params.get("t")); const u = new URL(location.href); u.searchParams.delete("t"); history.replaceState(null, "", u); } TOKEN = localStorage.getItem("sottostima_t") || params.get("t"); } catch { TOKEN = params.get("t"); }
 const LUCCHETTO = "Stima del perito, voto, libero/occupato, rischi e scheda ufficiale con avviso di vendita e perizia: solo Pro";
 async function controllaPro() {
   if (!TOKEN) return false;
@@ -79,9 +79,9 @@ async function mappa() {
   const s = Math.min(sx, sy);
   const ox = (W - (lon1 - lon0) * k * s) / 2, oy = (H - (lat1 - lat0) * s) / 2;
   const xy = ([la, lo]) => [ox + (lo - lon0) * k * s, oy + (lat1 - la) * s];
-  const colore = (v) => (v >= 70 ? "57,217,138" : v >= 50 ? "240,198,116" : "130,150,170");
+  const colore = () => "240,198,116";
   const ordine = [...punti].sort(() => Math.random() - 0.5);
-  const lucciole = punti.filter((p) => p[2] >= 75).slice(0, 60).map((p) => ({ p, f: Math.random() * Math.PI * 2 }));
+  const lucciole = punti.slice(0, 60).map((p) => ({ p, f: Math.random() * Math.PI * 2 }));
   let n = 0;
   const base = document.createElement("canvas");
   base.width = c.width; base.height = c.height;
@@ -92,8 +92,8 @@ async function mappa() {
     for (let i = 0; i < lotto && n < ordine.length; i++, n++) {
       const p = ordine[n];
       const [x, y] = xy(p);
-      b.fillStyle = `rgba(${colore(p[2])},${p[2] >= 70 ? 0.75 : 0.35})`;
-      b.beginPath(); b.arc(x, y, p[2] >= 70 ? 1.5 : 1.1, 0, Math.PI * 2); b.fill();
+      b.fillStyle = `rgba(${colore()},0.5)`;
+      b.beginPath(); b.arc(x, y, 1.2, 0, Math.PI * 2); b.fill();
     }
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(base, 0, 0, W, H);
@@ -113,11 +113,11 @@ async function mappa() {
 function cartaBloccata(x) {
   const barra = x.sc != null ? Math.max(4, Math.min(100, x.sc)) : 0;
   return `<a class="carta bloccata" href="#prezzi">
-    <div class="testa"><div><div class="luogo">${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""} · ${esc(x.r || "")}</div></div><span class="voto bloccato" title="Voto: solo Pro">🔒</span></div>
-    <h3>${esc(GRUPPO[x.g] || "Immobile")}${x.mq ? ` di ${x.mq} m²` : ""} a ${esc(x.c)}</h3>
+    <div class="testa"><div><div class="luogo">${esc(x.c || x.p)}${x.s ? ` (${esc(x.s)})` : ""} · ${esc(x.r || "")}</div></div><span class="voto bloccato" title="Voto: solo Pro">🔒</span></div>
+    <h3>${esc(GRUPPO[x.g] || "Immobile")}${x.mq ? ` di ${Math.round(x.mq)} m²` : ""} a ${esc(x.c || x.p)}</h3>
     <div class="prezzi"><span class="prezzo">${euro(x.e)}</span>${x.sc > 0 ? `<span class="sconto">−${x.sc}%</span>` : ""}</div>
     ${x.sc != null ? `<div class="barretta" title="Sconto sulla stima del perito"><i data-w="${barra}"></i></div>` : ""}
-    <div class="etichette">${x.mq ? `<span>${x.mq} m²</span>` : ""}<span>${GRUPPO[x.g] || ""}</span><span>Asta ${dataIt(x.d)}</span></div>
+    <div class="etichette">${x.mq ? `<span>${Math.round(x.mq)} m²</span>` : ""}<span>${GRUPPO[x.g] || ""}</span><span>Asta ${dataIt(x.d)}</span></div>
     <p class="motivo lock">🔒 ${LUCCHETTO}</p>
   </a>`;
 }
@@ -126,11 +126,11 @@ function carta(x) {
   const [disp, cls] = DISP[x.di] || ["", ""];
   const barra = x.sc != null ? Math.max(4, Math.min(100, x.sc)) : 0;
   return `<a class="carta" href="${scheda(x.i)}" target="_blank" rel="noopener">
-    <div class="testa"><div><div class="luogo">${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""} · ${esc(x.r || "")}</div></div><span class="voto ${classeVoto(x.v)}" title="Voto da 0 a 100">${x.v ?? "–"}</span></div>
+    <div class="testa"><div><div class="luogo">${esc(x.c || x.p)}${x.s ? ` (${esc(x.s)})` : ""} · ${esc(x.r || "")}</div></div><span class="voto ${classeVoto(x.v)}" title="Voto da 0 a 100">${x.v ?? "–"}</span></div>
     <h3>${esc(x.t)}</h3>
     <div class="prezzi"><span class="prezzo">${euro(x.e)}</span>${x.st ? `<span class="stima">${euro(x.st)}</span>` : ""}${x.sc > 0 ? `<span class="sconto">−${x.sc}%</span>` : ""}</div>
     ${x.sc != null ? `<div class="barretta" title="Sconto sulla stima del perito"><i data-w="${barra}"></i></div>` : ""}
-    <div class="etichette">${disp ? `<span class="${cls}">${disp}</span>` : ""}${x.mq ? `<span>${x.mq} m²</span>` : ""}${x.mq && x.e ? `<span>${euro(x.e / x.mq)}/m²</span>` : ""}<span>${GRUPPO[x.g] || ""}</span><span>Asta ${dataIt(x.d)}</span>${x.m ? "<span>Online</span>" : ""}</div>
+    <div class="etichette">${disp ? `<span class="${cls}">${disp}</span>` : ""}${x.mq ? `<span>${Math.round(x.mq)} m²</span>` : ""}${x.mq && x.e ? `<span>${euro(x.e / x.mq)}/m²</span>` : ""}<span>${GRUPPO[x.g] || ""}</span><span>Asta ${dataIt(x.d)}</span>${x.m ? "<span>Online</span>" : ""}</div>
     ${x.pr ? `<p class="motivo">✓ ${esc(x.pr)}</p>` : ""}${x.co ? `<p class="motivo neg">! ${esc(x.co)}</p>` : ""}
   </a>`;
 }
@@ -139,10 +139,10 @@ function animaBarre(el) {
 }
 function riga(x) {
   if (!x.i) return `<a class="riga" href="#prezzi"><span class="voto bloccato" title="Voto: solo Pro">🔒</span>
-    <span class="riga-testo"><b>${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""}</b> · ${esc(GRUPPO[x.g] || "Immobile")}${x.mq ? ` · ${x.mq} m²` : ""} · asta ${dataIt(x.d)}</span>
+    <span class="riga-testo"><b>${esc(x.c || x.p)}${x.s ? ` (${esc(x.s)})` : ""}</b> · ${esc(GRUPPO[x.g] || "Immobile")}${x.mq ? ` · ${Math.round(x.mq)} m²` : ""} · asta ${dataIt(x.d)}</span>
     <span class="riga-prezzo">${euro(x.e)}${x.sc > 0 ? `<small>−${x.sc}% sulla stima</small>` : ""}</span></a>`;
   return `<a class="riga" href="${scheda(x.i)}" target="_blank" rel="noopener"><span class="voto ${classeVoto(x.v)}">${x.v ?? "–"}</span>
-    <span class="riga-testo"><b>${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""}</b> · ${esc(x.t)} ${x.di === "L" ? "· <b style='color:#39d98a'>libero</b>" : ""} · asta ${dataIt(x.d)}</span>
+    <span class="riga-testo"><b>${esc(x.c || x.p)}${x.s ? ` (${esc(x.s)})` : ""}</b> · ${esc(x.t)} ${x.di === "L" ? "· <b style='color:#39d98a'>libero</b>" : ""} · asta ${dataIt(x.d)}</span>
     <span class="riga-prezzo">${euro(x.e)}${x.sc > 0 ? `<small>−${x.sc}% sulla stima</small>` : ""}</span></a>`;
 }
 
@@ -161,8 +161,15 @@ let TOP = null;
 async function principali() {
   TOP = await (await fetch("dati/top.json")).json();
   if (await controllaPro()) { try { Object.assign(TOP, await proGet("/api/pro/top")); } catch {} }
+  if (!PRO) {
+    const fc = $("#form-cerca");
+    fc.liberi.disabled = true; fc.ordina.disabled = true;
+    fc.liberi.closest("label")?.insertAdjacentHTML("beforeend", " <small class='lock-mini'>🔒 Pro</small>");
+    fc.ordina.closest("label")?.insertAdjacentHTML("afterbegin", "<small class='lock-mini'>🔒 Pro · </small>");
+    const h = $("#cerca h2"); if (h) h.textContent = "Dai un'occhiata alla tua regione";
+  } else { const h = $("#cerca h2"); if (h) h.textContent = "Tutte le aste della tua regione"; }
   // nastro
-  const voci = TOP.nuove.map((x) => `<a href="${x.i ? scheda(x.i) : "#prezzi"}"${x.i ? ' target="_blank" rel="noopener"' : ""}>🔔 ${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""} · ${euro(x.e)}${x.sc > 0 ? ` <b>−${x.sc}%</b>` : ""}</a>`).join("");
+  const voci = TOP.nuove.map((x) => `<a href="${x.i ? scheda(x.i) : "#prezzi"}"${x.i ? ' target="_blank" rel="noopener"' : ""}>🔔 ${esc(x.c || x.p)}${x.s ? ` (${esc(x.s)})` : ""} · ${euro(x.e)}${x.sc > 0 ? ` <b>−${x.sc}%</b>` : ""}</a>`).join("");
   $("#nastro").innerHTML = voci + voci;
   // filtri e griglia
   const gruppi = [...new Set(["casa", ...TOP.migliori.map((x) => x.g)])].filter((g) => TOP.migliori.some((x) => x.g === g)).concat("tutte");
@@ -197,7 +204,9 @@ async function cerca(cambioRegione = true) {
   if (cambioRegione) {
     if (!cacheReg.has(reg)) {
       $("#risultati").innerHTML = "<p class='carica'>Carico…</p>";
-      cacheReg.set(reg, PRO ? await proGet(`/api/pro/regione?r=${encodeURIComponent(reg)}`) : await (await fetch(`dati/${slug(reg)}.json`)).json());
+      const gratis = async () => { const r = await fetch(`dati/${slug(reg)}.json`); if (!r.ok) throw new Error(); return r.json(); };
+      try { cacheReg.set(reg, PRO ? await proGet(`/api/pro/regione?r=${encodeURIComponent(reg)}`).catch(gratis) : await gratis()); }
+      catch { $("#risultati").innerHTML = "<p class='carica'>Dati non disponibili al momento, riprova tra poco.</p>"; return; }
     }
     const prov = [...new Set(cacheReg.get(reg).map((x) => x.p).filter(Boolean))].sort((a, b) => a.localeCompare(b, "it"));
     f.provincia.innerHTML = `<option value="">Tutte</option>` + prov.map((p) => `<option>${esc(p)}</option>`).join("");
@@ -213,7 +222,8 @@ async function cerca(cambioRegione = true) {
 function disegnaRisultati() {
   if (!PRO) {
     const campione = DATI.slice(0, 12);
-    $("#risultati").innerHTML = DATI.length ? `<p class="sotto">${DATI.length.toLocaleString("it-IT")} aste trovate · ne vedi ${campione.length} a caso</p>` + campione.map(riga).join("") + `<div class="cta-box"><div><b>Vuoi vederle tutte e capire quali conviene davvero?</b> Con Pro le vedi tutte, ordinate per voto, con stima del perito, libero/occupato, rischi e la scheda ufficiale con avviso di vendita e perizia.</div><a class="btn btn-oro" href="#prezzi">Sblocca con Pro</a></div>` : "<p class='carica'>Nessuna asta con questi filtri.</p>";
+    const totReg = TOP?.regioni?.find((r) => r.nome === $("#form-cerca").regione.value)?.n;
+    $("#risultati").innerHTML = DATI.length ? `<p class="sotto">${totReg ? `${totReg.toLocaleString("it-IT")} aste aperte in regione · ` : ""}ne vedi ${campione.length} a caso</p>` + campione.map(riga).join("") + `<div class="cta-box"><div><b>Vuoi vederle tutte e capire quali conviene davvero?</b> Con Pro le vedi tutte, ordinate per voto, con stima del perito, libero/occupato, rischi e la scheda ufficiale con avviso di vendita e perizia.</div><a class="btn btn-oro" href="#prezzi">Sblocca con Pro</a></div>` : `<p class="carica">Nessuna nel campione gratuito.</p><div class="cta-box"><div><b>Con Pro cerchi tra tutte le ${totReg ? totReg.toLocaleString("it-IT") : ""} aste della regione</b>, con stima, stato e scheda ufficiale.</div><a class="btn btn-oro" href="#prezzi">Sblocca con Pro</a></div>`;
     $("#altri").hidden = true;
     return;
   }

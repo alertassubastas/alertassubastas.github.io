@@ -205,3 +205,5 @@ label.spunta input { width: auto; accent-color: var(--oro); }
 .voto.bloccato{background:rgba(255,255,255,.08);color:#f0c674;font-size:15px}
 .motivo.lock{color:#f0c674;opacity:.9}
 .carta.bloccata h3{min-height:0}
+.lock-mini{color:#f0c674;font-weight:600}
+#form-cerca :disabled{opacity:.45;cursor:not-allowed}

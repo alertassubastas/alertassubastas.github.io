@@ -1,4 +1,4 @@
-// Allerta Aste — logica della pagina (senza librerie).
+// Sottostima — logica della pagina (senza librerie).
 const $ = (s, el = document) => el.querySelector(s);
 const euro = (n) => (n == null ? "—" : `${Math.round(n).toLocaleString("it-IT")} €`);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

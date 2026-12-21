@@ -191,9 +191,11 @@ async function info() {
   try { INFO = await chiama("/api/info"); } catch { INFO = null; return; }
   const m = String(INFO.prezzo).match(/^([\d.,]+\s*€)\s*(.*)$/);
   if (m) $("#cifra").innerHTML = `${esc(m[1])}<small>${m[2] ? "/" + esc(m[2].replace(/^al\s+/, "")) : ""}</small>`;
+  const dopo = $("#dopo");
+  if (dopo) { dopo.hidden = !INFO.dopo; if (INFO.dopo) dopo.textContent = `per i primi ${INFO.mesiLancio} mesi, poi ${INFO.dopo.replace(/\s*al\s+mese$/, "/mese")}`; }
   if (INFO.attivo) {
     $("#iscr-occhiello").textContent = INFO.prova ? `${INFO.prova} giorni gratis` : "Avvisi Pro";
-    $("#btn-iscr").textContent = INFO.prova ? `Prova ${INFO.prova} giorni gratis` : `Abbonati · ${INFO.prezzo}`;
+    $("#btn-iscr").textContent = INFO.prova ? `Prova ${INFO.prova} giorni gratis` : `Abbonati · ${INFO.prezzo}${INFO.dopo ? ` (primi ${INFO.mesiLancio} mesi)` : ""}`;
     $("#btn-piano").textContent = INFO.prova ? `Prova ${INFO.prova} giorni gratis` : "Abbonati";
     $("#iscr-testo").textContent = "Paghi in sicurezza con Stripe. Subito dopo imposti le tue ricerche e da domani mattina ricevi gli avvisi.";
     $("#lab-recesso").hidden = false; $("#form-iscr").recesso.required = true;

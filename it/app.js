@@ -16,15 +16,18 @@ try { if (params.get("t")) { localStorage.setItem("sottostima_t", params.get("t"
 const LUCCHETTO = "Stima del perito, voto, libero/occupato, rischi e scheda ufficiale con avviso di vendita e perizia: solo Pro";
 async function controllaPro() {
   if (!TOKEN) return false;
-  try { await chiama(`/api/pro/io?t=${encodeURIComponent(TOKEN)}`); PRO = true; }
-  catch (e) { if (/Pro/.test(e.message)) { try { localStorage.removeItem("sottostima_t"); } catch {} TOKEN = null; } }
+  try { await proGet("/api/pro/io"); PRO = true; }
+  catch (e) { if (/dispositivi/.test(e.message)) { setTimeout(() => alert(e.message), 300); }
+    else if (/Pro/.test(e.message)) { try { localStorage.removeItem("sottostima_t"); } catch {} TOKEN = null; } }
   if (PRO) {
     document.body.classList.add("pro");
     document.querySelectorAll('.barra a[href="#iscriviti"]').forEach((a) => { a.textContent = "✓ Pro · il mio conto"; a.href = `conto.html?t=${encodeURIComponent(TOKEN)}`; });
   }
   return PRO;
 }
-const proGet = (rotta) => chiama(`${rotta}${rotta.includes("?") ? "&" : "?"}t=${encodeURIComponent(TOKEN)}`);
+let DISPOSITIVO = null;
+try { DISPOSITIVO = localStorage.getItem("sottostima_d"); if (!DISPOSITIVO) { DISPOSITIVO = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); localStorage.setItem("sottostima_d", DISPOSITIVO); } } catch {}
+const proGet = (rotta) => chiama(`${rotta}${rotta.includes("?") ? "&" : "?"}t=${encodeURIComponent(TOKEN)}&d=${encodeURIComponent(DISPOSITIVO || "")}`);
 
 // ── indirizzo del servizio (avvisi, pagamenti) ──
 let API = null;

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Allerta Aste · Aste giudiziarie in Italia sotto la stima del perito</title>
+<meta name="description" content="15.673 aste giudiziarie immobiliari aperte in tutta Italia, valutate una per una: sconto sulla stima del perito, prezzo al m², libero o occupato. Avvisi via email ogni mattina.">
+<link rel="canonical" href="https://alertassubastas.github.io/it/">
+<meta property="og:title" content="Allerta Aste · Case all'asta fino al 70% sotto la stima">
+<meta property="og:description" content="15.673 aste giudiziarie aperte in Italia, valutate e filtrate. Ricevi ogni mattina solo quelle che fanno per te.">
+<meta property="og:image" content="https://alertassubastas.github.io/it/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b1620">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Allerta Aste","url":"https://alertassubastas.github.io/it/","inLanguage":"it-IT","description":"Aste giudiziarie immobiliari in Italia valutate e avvisi via email."}</script>
+</head>
+<body>
+<div class="sfondo" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="barra">
+  <a class="marchio" href="./"><img src="logo.svg" alt="" width="34" height="34"><span>Allerta<b>Aste</b></span></a>
+  <nav>
+    <a href="#migliori">Le migliori</a>
+    <a href="#cerca">Cerca</a>
+    <a href="#come">Come funziona</a>
+    <a href="#prezzi">Prezzi</a>
+  </nav>
+  <a class="btn btn-oro piccolo" href="#iscriviti">Avvisi gratis</a>
+</header>
+
+<section class="hero contenitore">
+  <div class="hero-testo">
+    <p class="occhiello"><span class="pallino"></span> Aggiornato il 21 dicembre 2026 · tutta Italia</p>
+    <h1>Case all'asta fino al <span class="evidenzia">70% sotto</span> la stima del perito.</h1>
+    <p class="lead">Ogni giorno leggiamo tutte le aste giudiziarie del Portale delle Vendite Pubbliche, le valutiamo una per una e ti mandiamo <b>solo quelle che fanno per te</b>. Prima degli altri.</p>
+    <div class="azioni">
+      <a class="btn btn-oro grande" href="#iscriviti">Ricevi gli avvisi gratis</a>
+      <a class="btn btn-vetro grande" href="#migliori">Guarda le occasioni ↓</a>
+    </div>
+    <dl class="numeri">
+      <div><dt data-conta="15.673">15.673</dt><dd>aste aperte</dd></div>
+      <div><dt><span data-conta="40">40</span>%</dt><dd>sconto medio sulla stima</dd></div>
+      <div><dt data-conta="41">41</dt><dd>oltre il 50% sotto stima</dd></div>
+      <div><dt data-conta="614">614</dt><dd>nuove in 7 giorni</dd></div>
+    </dl>
+  </div>
+  <figure class="mappa" aria-label="Mappa delle aste aperte in Italia">
+    <canvas id="mappa" width="520" height="620"></canvas>
+    <figcaption><span class="leg a"></span>voto alto <span class="leg m"></span>medio <span class="leg b"></span>basso</figcaption>
+  </figure>
+</section>
+
+<div class="nastro" aria-label="Ultime aste pubblicate"><div class="nastro-dentro" id="nastro"></div></div>
+
+<section id="migliori" class="contenitore sezione rivela">
+  <div class="titoletto">
+    <p class="occhiello">Le occasioni di oggi</p>
+    <h2>Le aste con il voto più alto</h2>
+    <p class="sotto">Ordinate per voto: sconto sulla stima del perito, prezzo al m² rispetto alla zona, libero o occupato.</p>
+  </div>
+  <div class="filtri" id="filtri-top"></div>
+  <div class="griglia" id="griglia-top"><p class="carica">Carico le aste…</p></div>
+</section>
+
+<section id="cerca" class="contenitore sezione rivela">
+  <div class="titoletto">
+    <p class="occhiello">Cerca</p>
+    <h2>Tutte le aste della tua regione</h2>
+  </div>
+  <form class="cerca" id="form-cerca">
+    <label>Regione<select name="regione" id="sel-regione" required><option value="">Scegli…</option></select></label>
+    <label>Tipologia<select name="gruppo"><option value="">Tutte</option><option value="casa">Case e appartamenti</option><option value="box">Box e posti auto</option><option value="commerciale">Negozi, uffici, capannoni</option><option value="terreno">Terreni</option></select></label>
+    <label>Prezzo massimo<input name="max" type="number" min="0" step="5000" placeholder="es. 100000"></label>
+    <label>Provincia<select name="provincia" id="sel-provincia"><option value="">Tutte</option></select></label>
+    <label class="spunta"><input type="checkbox" name="liberi"> Solo liberi</label>
+    <label>Ordina<select name="ordina"><option value="voto">Voto più alto</option><option value="sconto">Sconto più alto</option><option value="prezzo">Prezzo più basso</option><option value="data">Asta più vicina</option></select></label>
+  </form>
+  <div id="risultati" class="lista"></div>
+  <div class="piu"><button class="btn btn-scuro" id="altri" hidden>Mostra altre</button></div>
+</section>
+
+<section id="come" class="contenitore sezione rivela">
+  <div class="titoletto"><p class="occhiello">Come funziona</p><h2>Tre minuti per impostare, zero fatica dopo</h2></div>
+  <ol class="passi">
+    <li><span>1</span><h3>Scegli cosa cerchi</h3><p>Regione o provincia, tipologia, prezzo massimo, voto minimo, solo immobili liberi. Puoi salvare fino a 10 ricerche.</p></li>
+    <li><span>2</span><h3>Noi leggiamo tutto</h3><p>Ogni giorno scarichiamo le nuove aste dal portale ufficiale del Ministero e calcoliamo per ognuna lo sconto reale sulla stima del perito.</p></li>
+    <li><span>3</span><h3>Ti arriva solo il meglio</h3><p>Ogni mattina un'email con le nuove aste che corrispondono, dalla più conveniente, con il link alla scheda ufficiale e alla perizia.</p></li>
+  </ol>
+</section>
+
+<section class="contenitore sezione rivela voto-spiega">
+  <div>
+    <p class="occhiello">Il voto da 0 a 100</p>
+    <h2>Non ti mandiamo tutto. Ti mandiamo quello che conviene.</h2>
+    <p>Su 15.673 aste aperte, la maggior parte non è un affare. Il voto mette insieme quello che un investitore guarda per primo:</p>
+    <ul class="spunte">
+      <li><b>Sconto sulla stima</b> — l'offerta minima (75% del prezzo base) confrontata con il valore della perizia.</li>
+      <li><b>Ribassi</b> — quante volte l'asta è andata deserta e il prezzo è sceso.</li>
+      <li><b>Prezzo al m²</b> — confrontato con le altre aste della stessa provincia.</li>
+      <li><b>Libero o occupato</b> — un immobile occupato richiede mesi per la liberazione.</li>
+      <li><b>Segnali di rischio</b> — quote, nuda proprietà, abusi edilizi citati nella descrizione.</li>
+    </ul>
+  </div>
+  <div class="esempio" id="esempio"></div>
+</section>
+
+<section id="prezzi" class="contenitore sezione rivela">
+  <div class="titoletto"><p class="occhiello">Prezzi</p><h2>Meno di un caffè a settimana</h2><p class="sotto">Un solo affare all'asta vale migliaia di euro. Disdici quando vuoi, in due clic.</p></div>
+  <div class="piani">
+    <div class="piano">
+      <h3>Consulta</h3>
+      <p class="cifra">0 €</p>
+      <ul class="spunte"><li>Tutte le aste aperte, con voto</li><li>Ricerca per regione e provincia</li><li>Link a scheda ufficiale e perizia</li></ul>
+      <a class="btn btn-scuro" href="#cerca">Cerca ora</a>
+    </div>
+    <div class="piano evidente">
+      <span class="nastrino" id="nastrino">Più scelto</span>
+      <h3>Avvisi Pro</h3>
+      <p class="cifra" id="cifra">9,90 €<small>/mese</small></p>
+      <ul class="spunte"><li>Email ogni mattina con le <b>nuove</b> aste</li><li>Fino a 10 ricerche salvate</li><li>Voto, sconto e rischi già calcolati</li><li>Arrivi prima degli altri offerenti</li><li>Disdici quando vuoi</li></ul>
+      <a class="btn btn-oro" href="#iscriviti" id="btn-piano">Inizia</a>
+    </div>
+  </div>
+</section>
+
+<section id="iscriviti" class="contenitore sezione rivela">
+  <div class="iscrizione">
+    <div>
+      <p class="occhiello" id="iscr-occhiello">Prova gratuita</p>
+      <h2 id="iscr-titolo">Ricevi le migliori aste ogni mattina</h2>
+      <p id="iscr-testo">Dicci cosa cerchi: ti mandiamo un link privato per completare le ricerche. Niente spam, ti cancelli con un clic.</p>
+    </div>
+    <form id="form-iscr" class="form-iscr">
+      <label>La tua email<input type="email" name="email" required autocomplete="email" placeholder="nome@esempio.it"></label>
+      <div class="due">
+        <label>Regione<select name="regione" id="iscr-regione"><option value="">Tutta Italia</option></select></label>
+        <label>Tipologia<select name="gruppo"><option value="">Tutte</option><option value="casa">Case e appartamenti</option><option value="box">Box e posti auto</option><option value="commerciale">Negozi, uffici, capannoni</option><option value="terreno">Terreni</option></select></label>
+      </div>
+      <label>Prezzo massimo (facoltativo)<input type="number" name="max" min="0" step="5000" placeholder="es. 150000"></label>
+      <label class="spunta"><input type="checkbox" name="consenso" required> Accetto di ricevere le email di avviso e la <a href="legale.html#privacy" target="_blank">informativa privacy</a>.</label>
+      <button class="btn btn-oro grande" type="submit" id="btn-iscr">Attiva gli avvisi</button>
+      <p class="esito" id="esito" role="status"></p>
+    </form>
+  </div>
+</section>
+
+<section class="contenitore sezione rivela">
+  <div class="titoletto"><p class="occhiello">Domande</p><h2>Domande frequenti</h2></div>
+  <div class="faq">
+    <details><summary>Da dove vengono i dati?</summary><p>Dal Portale delle Vendite Pubbliche (pvp.giustizia.it), dove per legge vengono pubblicate tutte le vendite giudiziarie italiane. Ogni asta ha il link alla scheda ufficiale, che è l'unica che fa fede.</p></details>
+    <details><summary>Il voto è una perizia?</summary><p>No. È una stima automatica e orientativa che serve a filtrare. Prima di fare un'offerta leggi sempre l'avviso di vendita e la perizia e, se serve, chiedi a un professionista.</p></details>
+    <details><summary>Perché l'offerta minima è il 75% del prezzo base?</summary><p>Nelle vendite senza incanto la legge (art. 571 c.p.c.) ammette offerte fino a un quarto in meno del prezzo base. Per questo il nostro prezzo di ingresso è l'offerta minima.</p></details>
+    <details><summary>Come disdico?</summary><p>Ogni email ha il link per cancellarti; dal tuo link privato gestisci carta e abbonamento. Nessun vincolo.</p></details>
+    <details><summary>Siete un'agenzia o un tribunale?</summary><p>No. Allerta Aste è un servizio indipendente di informazione: non vendiamo immobili, non partecipiamo alle aste e non siamo collegati al Ministero della Giustizia.</p></details>
+  </div>
+</section>
+
+<section class="contenitore sezione rivela">
+  <div class="titoletto"><p class="occhiello">Per regione</p><h2>Aste giudiziarie in ogni regione</h2></div>
+  <div class="regioni"><a href="regioni/abruzzo.html">Abruzzo <small>572</small></a><a href="regioni/basilicata.html">Basilicata <small>287</small></a><a href="regioni/calabria.html">Calabria <small>971</small></a><a href="regioni/campania.html">Campania <small>1061</small></a><a href="regioni/emilia-romagna.html">Emilia-Romagna <small>588</small></a><a href="regioni/friuli-venezia-giulia.html">Friuli-Venezia Giulia <small>145</small></a><a href="regioni/lazio.html">Lazio <small>1418</small></a><a href="regioni/liguria.html">Liguria <small>249</small></a><a href="regioni/lombardia.html">Lombardia <small>1385</small></a><a href="regioni/marche.html">Marche <small>1178</small></a><a href="regioni/molise.html">Molise <small>126</small></a><a href="regioni/piemonte.html">Piemonte <small>1315</small></a><a href="regioni/puglia.html">Puglia <small>1117</small></a><a href="regioni/sardegna.html">Sardegna <small>594</small></a><a href="regioni/sicilia.html">Sicilia <small>2091</small></a><a href="regioni/toscana.html">Toscana <small>982</small></a><a href="regioni/trentino-alto-adige.html">Trentino-Alto Adige <small>66</small></a><a href="regioni/umbria.html">Umbria <small>445</small></a><a href="regioni/valle-d-aosta.html">Valle d&#39;Aosta <small>53</small></a><a href="regioni/veneto.html">Veneto <small>616</small></a></div>
+</section>
+
+<footer class="piede">
+  <p><a class="marchio" href="./"><img src="logo.svg" alt="" width="26" height="26"><span>Allerta<b>Aste</b></span></a></p>
+  <p>Dati: Portale delle Vendite Pubbliche — Ministero della Giustizia. Servizio indipendente, non affiliato. Il voto è una stima orientativa, non una perizia né una consulenza.</p>
+  <p><a href="legale.html">Note legali e privacy</a> · <a href="conto.html">Il mio conto</a> · <a href="../">Subastas en España</a></p>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>

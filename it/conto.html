@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Il mio conto · Allerta Aste</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css">
+<style>
+  .ricerca { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 16px; padding: 18px; margin-bottom: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .ricerca .largo { grid-column: 1 / -1; }
+  .ricerca .chiudi { justify-self: end; background: none; border: 0; color: #ff9b8f; cursor: pointer; font: inherit; }
+  @media (max-width: 760px) { .ricerca { grid-template-columns: 1fr; } }
+  .prov-box { max-height: 160px; overflow: auto; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; }
+  .prov-box label { flex-direction: row; gap: 4px; font-weight: 500; color: #c9d3dd; font-size: 13px; }
+  .prov-box input { width: auto; }
+  .anteprima h3 { margin: 26px 0 8px; }
+</style>
+</head>
+<body class="pagina-interna">
+<div class="sfondo" aria-hidden="true"><i></i><i></i><i></i></div>
+<header class="barra"><a class="marchio" href="./"><img src="logo.svg" alt="" width="34" height="34"><span>Allerta<b>Aste</b></span></a></header>
+<main class="contenitore">
+  <div id="stato"><p class="carica">Un attimo…</p></div>
+  <section id="conto" hidden>
+    <p class="occhiello">Il mio conto</p>
+    <h1 style="font-size:40px">Le mie ricerche</h1>
+    <p class="sotto" id="chi"></p>
+    <p class="sotto">Ogni mattina ti mandiamo le <b>nuove</b> aste che corrispondono ad almeno una di queste ricerche (massimo 10).</p>
+    <form id="form-ricerche" style="margin-top:22px">
+      <div id="ricerche"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button type="button" class="btn btn-scuro" id="aggiungi">+ Aggiungi ricerca</button>
+        <button type="submit" class="btn btn-oro">Salva</button>
+        <button type="button" class="btn btn-vetro" id="pagamenti" hidden>Carta e abbonamento</button>
+      </div>
+      <p class="esito" id="esito" role="status"></p>
+    </form>
+    <div class="anteprima" id="anteprima"></div>
+  </section>
+  <section id="disdetta" hidden>
+    <h1 style="font-size:36px">Vuoi smettere di ricevere gli avvisi?</h1>
+    <p class="sotto">Cancelliamo il tuo indirizzo email e le tue ricerche. Se hai un abbonamento a pagamento, annullalo anche da «Carta e abbonamento» nel tuo conto.</p>
+    <p><button class="btn btn-oro" id="conferma-disdetta">Sì, cancellami</button></p>
+    <p class="esito" id="esito-disdetta"></p>
+  </section>
+</main>
+<footer class="piede"><a href="legale.html">Note legali e privacy</a></footer>
+<script>
+const $ = (s) => document.querySelector(s);
+const q = new URLSearchParams(location.search);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+document.querySelectorAll(".rivela").forEach((e) => e.classList.add("vista"));
+let API = null;
+async function base() {
+  if (API !== null) return API;
+  if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return (API = "");
+  try { API = (await (await fetch("/url-it.json", { cache: "no-store" })).json()).url.replace(/\/+$/, ""); } catch { API = ""; }
+  return API;
+}
+async function chiama(rotta, opz = {}) {
+  const r = await fetch((await base()) + rotta, { ...opz, headers: { "Content-Type": "application/json" } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.errore || "Servizio non raggiungibile, riprova tra qualche minuto");
+  return j;
+}
+const GRUPPI = { casa: "Case", box: "Box/posti auto", commerciale: "Commerciale", terreno: "Terreni" };
+let REGIONI = [], TOKEN = null, PROVINCE = {};
+
+function bloccoRicerca(r = {}) {
+  const d = document.createElement("div");
+  d.className = "ricerca";
+  d.innerHTML = `
+    <label class="largo">Nome<input name="nome" maxlength="80" value="${esc(r.nome || "Nuova ricerca")}"></label>
+    <label>Regione<select name="regione"><option value="">Tutta Italia</option>${REGIONI.map((x) => `<option ${r.regioni?.includes(x.nome) ? "selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></label>
+    <label>Prezzo massimo (€)<input name="prezzoMax" type="number" min="0" step="5000" value="${r.prezzoMax ?? ""}"></label>
+    <label>Voto minimo (0-100)<input name="votoMin" type="number" min="0" max="100" step="5" value="${r.votoMin ?? ""}"></label>
+    <div class="largo"><span style="font-size:13px;color:#a9b6c3;font-weight:600">Tipologia</span><div class="prov-box">${Object.entries(GRUPPI).map(([k, v]) => `<label><input type="checkbox" name="g" value="${k}" ${r.gruppi?.includes(k) ? "checked" : ""}>${v}</label>`).join("")}</div></div>
+    <div class="largo province"></div>
+    <label class="spunta"><input type="checkbox" name="soloLiberi" ${r.soloLiberi ? "checked" : ""}> Solo immobili liberi</label>
+    <button type="button" class="chiudi">Elimina</button>`;
+  const sel = d.querySelector("[name=regione]");
+  const prov = async () => {
+    const reg = sel.value, box = d.querySelector(".province");
+    if (!reg) { box.innerHTML = ""; return; }
+    if (!PROVINCE[reg]) {
+      const slug = reg.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const l = await (await fetch(`dati/${slug}.json`)).json().catch(() => []);
+      PROVINCE[reg] = [...new Set(l.map((x) => x.p).filter(Boolean))].sort((a, b) => a.localeCompare(b, "it"));
+    }
+    box.innerHTML = `<span style="font-size:13px;color:#a9b6c3;font-weight:600">Province (nessuna = tutte)</span><div class="prov-box">${PROVINCE[reg].map((p) => `<label><input type="checkbox" name="p" value="${esc(p)}" ${r.province?.includes(p) ? "checked" : ""}>${esc(p)}</label>`).join("")}</div>`;
+  };
+  sel.addEventListener("change", () => { r.province = []; prov(); });
+  prov();
+  d.querySelector(".chiudi").addEventListener("click", () => d.remove());
+  $("#ricerche").append(d);
+}
+function leggi() {
+  return [...document.querySelectorAll(".ricerca")].map((d) => ({
+    nome: d.querySelector("[name=nome]").value,
+    regioni: d.querySelector("[name=regione]").value ? [d.querySelector("[name=regione]").value] : [],
+    province: [...d.querySelectorAll("[name=p]:checked")].map((x) => x.value),
+    gruppi: [...d.querySelectorAll("[name=g]:checked")].map((x) => x.value),
+    prezzoMax: d.querySelector("[name=prezzoMax]").value || null,
+    votoMin: d.querySelector("[name=votoMin]").value || null,
+    soloLiberi: d.querySelector("[name=soloLiberi]").checked,
+  }));
+}
+function mostra(j) {
+  $("#stato").hidden = true; $("#conto").hidden = false;
+  $("#chi").textContent = `${j.conto.email} · piano ${j.conto.piano === "pro" ? "Avvisi Pro" : "prova gratuita"}`;
+  $("#pagamenti").hidden = !j.conto.pagamenti;
+  $("#ricerche").innerHTML = "";
+  (j.conto.ricerche.length ? j.conto.ricerche : [{}]).forEach(bloccoRicerca);
+  $("#anteprima").innerHTML = j.anteprima.map((a) => `<h3>${esc(a.nome)} · ${a.totale} aste aperte ora</h3>${a.html || "<p class='sotto'>Nessuna in questo momento.</p>"}`).join("");
+  $("#anteprima").querySelectorAll("table").forEach((t) => (t.style.cssText = "background:#fff;color:#1f2328;border-radius:12px;padding:6px 14px"));
+}
+async function avvio() {
+  REGIONI = (await (await fetch("dati/top.json")).json()).regioni;
+  if (q.get("disdetta")) { $("#stato").hidden = true; $("#disdetta").hidden = false; return; }
+  try {
+    if (q.get("sessione")) {
+      const { t } = await chiama(`/api/sessione?id=${encodeURIComponent(q.get("sessione"))}`);
+      history.replaceState(null, "", `?t=${encodeURIComponent(t)}`);
+      TOKEN = t;
+      const pre = sessionStorage.getItem("ricerca");
+      if (pre) {
+        const j0 = await chiama(`/api/conto?t=${encodeURIComponent(t)}`);
+        if (!j0.conto.ricerche.length) await chiama(`/api/conto?t=${encodeURIComponent(t)}`, { method: "POST", body: JSON.stringify({ ricerche: [JSON.parse(pre)] }) });
+        sessionStorage.removeItem("ricerca");
+      }
+    } else TOKEN = q.get("t");
+    if (!TOKEN) { $("#stato").innerHTML = "<h1 style='font-size:34px'>Apri il link che ti abbiamo mandato via email</h1><p class='sotto'>Il tuo conto si apre dal pulsante «Imposta le mie ricerche» nell'email di benvenuto.</p>"; return; }
+    mostra(await chiama(`/api/conto?t=${encodeURIComponent(TOKEN)}`));
+  } catch (e) { $("#stato").innerHTML = `<p class="esito ko">${esc(e.message)}</p>`; }
+}
+$("#aggiungi").addEventListener("click", () => { if (document.querySelectorAll(".ricerca").length < 10) bloccoRicerca({}); });
+$("#form-ricerche").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const es = $("#esito"); es.className = "esito"; es.textContent = "Salvo…";
+  try { mostra(await chiama(`/api/conto?t=${encodeURIComponent(TOKEN)}`, { method: "POST", body: JSON.stringify({ ricerche: leggi() }) })); es.className = "esito ok"; es.textContent = "Salvato. Da domani mattina ricevi gli avvisi."; $("#esito").scrollIntoView({ block: "center" }); }
+  catch (err) { es.className = "esito ko"; es.textContent = err.message; }
+});
+$("#pagamenti").addEventListener("click", async () => { try { location.href = (await chiama(`/api/portale?t=${encodeURIComponent(TOKEN)}`, { method: "POST" })).url; } catch (e) { $("#esito").textContent = e.message; } });
+$("#conferma-disdetta").addEventListener("click", async () => {
+  try { const r = await chiama(`/api/disdetta?token=${encodeURIComponent(q.get("disdetta"))}`, { method: "POST" }); $("#esito-disdetta").className = "esito ok"; $("#esito-disdetta").textContent = r.ok ? "Fatto: non riceverai più avvisi e i tuoi dati sono stati cancellati." : "Questo link non è più valido (forse eri già cancellato)."; }
+  catch (e) { $("#esito-disdetta").className = "esito ko"; $("#esito-disdetta").textContent = e.message; }
+});
+avvio();
+</script>
+</body>
+</html>

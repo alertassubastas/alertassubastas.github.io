@@ -1,0 +1,235 @@
+// Allerta Aste — logica della pagina (senza librerie).
+const $ = (s, el = document) => el.querySelector(s);
+const euro = (n) => (n == null ? "—" : `${Math.round(n).toLocaleString("it-IT")} €`);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const slug = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const scheda = (id) => `https://pvp.giustizia.it/pvp/it/detail_annuncio.page?idAnnuncio=${encodeURIComponent(id)}`;
+const dataIt = (iso) => (iso ? new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "—");
+const classeVoto = (v) => (v >= 70 ? "va" : v >= 50 ? "vm" : "vb");
+const DISP = { L: ["Libero", "lib"], O: ["Occupato", "occ"], I: ["In liberazione", ""], N: ["", ""] };
+const GRUPPO = { casa: "Casa", box: "Box/posto auto", commerciale: "Commerciale", terreno: "Terreno", altro: "Altro" };
+const params = new URLSearchParams(location.search);
+
+// ── indirizzo del servizio (avvisi, pagamenti) ──
+let API = null;
+async function api() {
+  if (API !== null) return API;
+  if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return (API = "");
+  try {
+    const r = await fetch("/url-it.json", { cache: "no-store" });
+    API = (await r.json()).url.replace(/\/+$/, "");
+  } catch { API = ""; }
+  return API;
+}
+async function chiama(rotta, opzioni = {}) {
+  const base = await api();
+  const r = await fetch(base + rotta, { ...opzioni, headers: { "Content-Type": "application/json", ...(opzioni.headers || {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.errore || "Servizio non raggiungibile, riprova tra poco");
+  return j;
+}
+
+// ── comparsa allo scorrimento e contatori ──
+const oss = new IntersectionObserver((voci) => {
+  for (const v of voci) if (v.isIntersecting) { v.target.classList.add("vista"); oss.unobserve(v.target); }
+}, { threshold: 0.12 });
+document.querySelectorAll(".rivela").forEach((el) => oss.observe(el));
+
+function conta(el) {
+  const fine = Number(String(el.dataset.conta).replace(/\./g, "").replace(",", "."));
+  if (!Number.isFinite(fine)) return;
+  const t0 = performance.now();
+  const passo = (t) => {
+    const k = Math.min(1, (t - t0) / 1600);
+    el.textContent = Math.round(fine * (1 - Math.pow(1 - k, 3))).toLocaleString("it-IT");
+    if (k < 1) requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
+}
+document.querySelectorAll("[data-conta]").forEach(conta);
+
+// ── mappa d'Italia fatta di aste ──
+async function mappa() {
+  const c = $("#mappa");
+  if (!c) return;
+  const punti = await (await fetch("dati/punti.json")).json().catch(() => []);
+  const ctx = c.getContext("2d");
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = c.width, H = c.height;
+  c.width = W * dpr; c.height = H * dpr; ctx.scale(dpr, dpr);
+  const lat0 = 36.4, lat1 = 47.2, lon0 = 6.5, lon1 = 18.6;
+  const k = Math.cos((42 * Math.PI) / 180);
+  const sx = (W - 30) / ((lon1 - lon0) * k), sy = (H - 30) / (lat1 - lat0);
+  const s = Math.min(sx, sy);
+  const ox = (W - (lon1 - lon0) * k * s) / 2, oy = (H - (lat1 - lat0) * s) / 2;
+  const xy = ([la, lo]) => [ox + (lo - lon0) * k * s, oy + (lat1 - la) * s];
+  const colore = (v) => (v >= 70 ? "57,217,138" : v >= 50 ? "240,198,116" : "130,150,170");
+  const ordine = [...punti].sort(() => Math.random() - 0.5);
+  const lucciole = punti.filter((p) => p[2] >= 75).slice(0, 60).map((p) => ({ p, f: Math.random() * Math.PI * 2 }));
+  let n = 0;
+  const base = document.createElement("canvas");
+  base.width = c.width; base.height = c.height;
+  const b = base.getContext("2d"); b.scale(dpr, dpr);
+  const disegna = (t) => {
+    const lotto = Math.max(120, Math.round(ordine.length / 70));
+    b.globalCompositeOperation = "lighter";
+    for (let i = 0; i < lotto && n < ordine.length; i++, n++) {
+      const p = ordine[n];
+      const [x, y] = xy(p);
+      b.fillStyle = `rgba(${colore(p[2])},${p[2] >= 70 ? 0.75 : 0.35})`;
+      b.beginPath(); b.arc(x, y, p[2] >= 70 ? 1.5 : 1.1, 0, Math.PI * 2); b.fill();
+    }
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(base, 0, 0, W, H);
+    for (const l of lucciole) {
+      const [x, y] = xy(l.p);
+      const a = 0.35 + 0.35 * Math.sin(t / 600 + l.f);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
+      g.addColorStop(0, `rgba(57,217,138,${a})`); g.addColorStop(1, "rgba(57,217,138,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+    }
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches || n < ordine.length) requestAnimationFrame(disegna);
+  };
+  requestAnimationFrame(disegna);
+}
+
+// ── schede ──
+function carta(x) {
+  const [disp, cls] = DISP[x.di] || ["", ""];
+  const barra = x.sc != null ? Math.max(4, Math.min(100, x.sc)) : 0;
+  return `<a class="carta" href="${scheda(x.i)}" target="_blank" rel="noopener">
+    <div class="testa"><div><div class="luogo">${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""} · ${esc(x.r || "")}</div></div><span class="voto ${classeVoto(x.v)}" title="Voto da 0 a 100">${x.v ?? "–"}</span></div>
+    <h3>${esc(x.t)}</h3>
+    <div class="prezzi"><span class="prezzo">${euro(x.e)}</span>${x.st ? `<span class="stima">${euro(x.st)}</span>` : ""}${x.sc > 0 ? `<span class="sconto">−${x.sc}%</span>` : ""}</div>
+    ${x.sc != null ? `<div class="barretta" title="Sconto sulla stima del perito"><i data-w="${barra}"></i></div>` : ""}
+    <div class="etichette">${disp ? `<span class="${cls}">${disp}</span>` : ""}${x.mq ? `<span>${x.mq} m²</span>` : ""}${x.mq && x.e ? `<span>${euro(x.e / x.mq)}/m²</span>` : ""}<span>${GRUPPO[x.g] || ""}</span><span>Asta ${dataIt(x.d)}</span>${x.m ? "<span>Online</span>" : ""}</div>
+    ${x.pr ? `<p class="motivo">✓ ${esc(x.pr)}</p>` : ""}${x.co ? `<p class="motivo neg">! ${esc(x.co)}</p>` : ""}
+  </a>`;
+}
+function animaBarre(el) {
+  requestAnimationFrame(() => el.querySelectorAll(".barretta i").forEach((i) => (i.style.width = `${i.dataset.w}%`)));
+}
+function riga(x) {
+  return `<a class="riga" href="${scheda(x.i)}" target="_blank" rel="noopener"><span class="voto ${classeVoto(x.v)}">${x.v ?? "–"}</span>
+    <span class="riga-testo"><b>${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""}</b> · ${esc(x.t)} ${x.di === "L" ? "· <b style='color:#39d98a'>libero</b>" : ""} · asta ${dataIt(x.d)}</span>
+    <span class="riga-prezzo">${euro(x.e)}${x.sc > 0 ? `<small>−${x.sc}% sulla stima</small>` : ""}</span></a>`;
+}
+
+// leggera inclinazione 3D delle schede
+document.addEventListener("pointermove", (e) => {
+  const c = e.target.closest?.(".griglia .carta");
+  if (!c || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = c.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+  c.style.transform = `translateY(-5px) rotateX(${(-y * 5).toFixed(2)}deg) rotateY(${(x * 6).toFixed(2)}deg)`;
+});
+document.addEventListener("pointerout", (e) => { const c = e.target.closest?.(".griglia .carta"); if (c) c.style.transform = ""; });
+
+// ── dati principali ──
+let TOP = null;
+async function principali() {
+  TOP = await (await fetch("dati/top.json")).json();
+  // nastro
+  const voci = TOP.nuove.map((x) => `<a href="${scheda(x.i)}" target="_blank" rel="noopener">🔔 ${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""} · ${euro(x.e)}${x.sc > 0 ? ` <b>−${x.sc}%</b>` : ""}</a>`).join("");
+  $("#nastro").innerHTML = voci + voci;
+  // filtri e griglia
+  const gruppi = [...new Set(["casa", ...TOP.migliori.map((x) => x.g)])].filter((g) => TOP.migliori.some((x) => x.g === g)).concat("tutte");
+  $("#filtri-top").innerHTML = gruppi.map((g, i) => `<button type="button" data-g="${g}" class="${i ? "" : "attivo"}">${g === "tutte" ? "Tutte" : GRUPPO[g] || g}</button>`).join("");
+  const mostra = (g) => {
+    const l = TOP.migliori.filter((x) => g === "tutte" || x.g === g).slice(0, 12);
+    $("#griglia-top").innerHTML = l.map(carta).join("") || "<p class='carica'>Nessuna asta.</p>";
+    animaBarre($("#griglia-top"));
+  };
+  $("#filtri-top").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    $("#filtri-top .attivo")?.classList.remove("attivo"); b.classList.add("attivo"); mostra(b.dataset.g);
+  });
+  mostra(gruppi[0]);
+  const es = TOP.migliori.find((x) => x.g === "casa") || TOP.migliori[0];
+  if (es) { $("#esempio").innerHTML = carta(es); animaBarre($("#esempio")); }
+  // regioni nei menu
+  const opz = TOP.regioni.map((r) => `<option value="${esc(r.nome)}">${esc(r.nome)} (${r.n})</option>`).join("");
+  $("#sel-regione").insertAdjacentHTML("beforeend", opz);
+  $("#iscr-regione").insertAdjacentHTML("beforeend", TOP.regioni.map((r) => `<option value="${esc(r.nome)}">${esc(r.nome)}</option>`).join(""));
+  const pre = params.get("regione");
+  if (pre) { $("#sel-regione").value = pre; $("#iscr-regione").value = pre; cerca(); }
+}
+
+// ── ricerca per regione ──
+let DATI = [], visibili = 30;
+const cacheReg = new Map();
+async function cerca(cambioRegione = true) {
+  const f = $("#form-cerca");
+  const reg = f.regione.value;
+  if (!reg) { $("#risultati").innerHTML = ""; return; }
+  if (cambioRegione) {
+    if (!cacheReg.has(reg)) {
+      $("#risultati").innerHTML = "<p class='carica'>Carico…</p>";
+      cacheReg.set(reg, await (await fetch(`dati/${slug(reg)}.json`)).json());
+    }
+    const prov = [...new Set(cacheReg.get(reg).map((x) => x.p).filter(Boolean))].sort((a, b) => a.localeCompare(b, "it"));
+    f.provincia.innerHTML = `<option value="">Tutte</option>` + prov.map((p) => `<option>${esc(p)}</option>`).join("");
+    visibili = 30;
+  }
+  const max = Number(f.max.value) || null;
+  DATI = cacheReg.get(reg).filter((x) => (!f.gruppo.value || x.g === f.gruppo.value) && (!f.provincia.value || x.p === f.provincia.value) && (!max || (x.e && x.e <= max)) && (!f.liberi.checked || x.di === "L"));
+  const o = f.ordina.value;
+  DATI.sort(o === "sconto" ? (a, b) => (b.sc ?? -99) - (a.sc ?? -99) : o === "prezzo" ? (a, b) => (a.e ?? 1e12) - (b.e ?? 1e12) : o === "data" ? (a, b) => String(a.d).localeCompare(String(b.d)) : (a, b) => (b.v ?? 0) - (a.v ?? 0));
+  disegnaRisultati();
+}
+function disegnaRisultati() {
+  $("#risultati").innerHTML = DATI.length ? `<p class="sotto">${DATI.length.toLocaleString("it-IT")} aste trovate</p>` + DATI.slice(0, visibili).map(riga).join("") : "<p class='carica'>Nessuna asta con questi filtri.</p>";
+  $("#altri").hidden = DATI.length <= visibili;
+}
+$("#form-cerca").addEventListener("change", (e) => cerca(e.target.name === "regione"));
+$("#form-cerca").addEventListener("submit", (e) => { e.preventDefault(); cerca(false); });
+$("#altri").addEventListener("click", () => { visibili += 30; disegnaRisultati(); });
+
+// ── iscrizione / abbonamento ──
+let INFO = null;
+async function info() {
+  try { INFO = await chiama("/api/info"); } catch { INFO = null; return; }
+  const [num, cent] = String(INFO.prezzo).split(" ");
+  if (INFO.attivo) {
+    $("#iscr-occhiello").textContent = INFO.prova ? `${INFO.prova} giorni gratis` : "Avvisi Pro";
+    $("#btn-iscr").textContent = INFO.prova ? `Prova ${INFO.prova} giorni gratis` : `Abbonati · ${INFO.prezzo}`;
+    $("#btn-piano").textContent = INFO.prova ? `Prova ${INFO.prova} giorni gratis` : "Abbonati";
+    $("#iscr-testo").textContent = "Paghi in sicurezza con Stripe. Subito dopo imposti le tue ricerche e da domani mattina ricevi gli avvisi.";
+  } else if (INFO.gratis?.aperta) {
+    $("#nastrino").textContent = `Gratis per i primi ${INFO.gratis.liberi}`;
+    $("#btn-piano").textContent = "Prova gratis";
+    $("#iscr-occhiello").textContent = `Lancio · restano ${INFO.gratis.liberi} posti gratis`;
+  }
+  void num; void cent;
+}
+$("#form-iscr").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, esito = $("#esito"), btn = $("#btn-iscr");
+  esito.className = "esito"; esito.textContent = "Un attimo…"; btn.disabled = true;
+  const ricerca = {
+    nome: [f.regione.value || "Tutta Italia", f.gruppo.value ? GRUPPO[f.gruppo.value] : "", f.max.value ? `fino a ${euro(Number(f.max.value))}` : ""].filter(Boolean).join(" · "),
+    regioni: f.regione.value ? [f.regione.value] : [],
+    gruppi: f.gruppo.value ? [f.gruppo.value] : [],
+    prezzoMax: f.max.value || null,
+  };
+  try {
+    if (!INFO) await info();
+    if (!INFO) throw new Error("Il servizio è in manutenzione: riprova tra qualche minuto.");
+    if (INFO.attivo) {
+      sessionStorage.setItem("ricerca", JSON.stringify(ricerca));
+      const r = await chiama("/api/checkout", { method: "POST", body: JSON.stringify({ email: f.email.value }) });
+      location.href = r.url;
+      return;
+    }
+    await chiama("/api/prova", { method: "POST", body: JSON.stringify({ email: f.email.value, consenso: f.consenso.checked, ricerca }) });
+    esito.className = "esito ok";
+    esito.textContent = "Fatto! Controlla la posta: ti abbiamo mandato il link per completare le ricerche (guarda anche nello spam).";
+    f.reset();
+  } catch (err) {
+    esito.className = "esito ko"; esito.textContent = err.message;
+  } finally { btn.disabled = false; }
+});
+
+principali().catch(() => { $("#griglia-top").innerHTML = "<p class='carica'>Dati non disponibili al momento.</p>"; });
+mappa();
+info();

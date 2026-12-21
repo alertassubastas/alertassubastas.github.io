@@ -10,6 +10,22 @@ const DISP = { L: ["Libero", "lib"], O: ["Occupato", "occ"], I: ["In liberazione
 const GRUPPO = { casa: "Casa", box: "Box/posto auto", commerciale: "Commerciale", terreno: "Terreno", altro: "Altro" };
 const params = new URLSearchParams(location.search);
 
+// ── Pro: con il link del conto si vedono i dati completi ──
+let TOKEN = null, PRO = false;
+try { if (params.get("t")) localStorage.setItem("sottostima_t", params.get("t")); TOKEN = localStorage.getItem("sottostima_t"); } catch {}
+const LUCCHETTO = "Stima del perito, voto, libero/occupato, rischi e scheda ufficiale con avviso di vendita e perizia: solo Pro";
+async function controllaPro() {
+  if (!TOKEN) return false;
+  try { await chiama(`/api/pro/io?t=${encodeURIComponent(TOKEN)}`); PRO = true; }
+  catch (e) { if (/Pro/.test(e.message)) { try { localStorage.removeItem("sottostima_t"); } catch {} TOKEN = null; } }
+  if (PRO) {
+    document.body.classList.add("pro");
+    document.querySelectorAll('.barra a[href="#iscriviti"]').forEach((a) => { a.textContent = "✓ Pro · il mio conto"; a.href = `conto.html?t=${encodeURIComponent(TOKEN)}`; });
+  }
+  return PRO;
+}
+const proGet = (rotta) => chiama(`${rotta}${rotta.includes("?") ? "&" : "?"}t=${encodeURIComponent(TOKEN)}`);
+
 // ── indirizzo del servizio (avvisi, pagamenti) ──
 let API = null;
 async function api() {
@@ -94,7 +110,19 @@ async function mappa() {
 }
 
 // ── schede ──
+function cartaBloccata(x) {
+  const barra = x.sc != null ? Math.max(4, Math.min(100, x.sc)) : 0;
+  return `<a class="carta bloccata" href="#prezzi">
+    <div class="testa"><div><div class="luogo">${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""} · ${esc(x.r || "")}</div></div><span class="voto bloccato" title="Voto: solo Pro">🔒</span></div>
+    <h3>${esc(GRUPPO[x.g] || "Immobile")}${x.mq ? ` di ${x.mq} m²` : ""} a ${esc(x.c)}</h3>
+    <div class="prezzi"><span class="prezzo">${euro(x.e)}</span>${x.sc > 0 ? `<span class="sconto">−${x.sc}%</span>` : ""}</div>
+    ${x.sc != null ? `<div class="barretta" title="Sconto sulla stima del perito"><i data-w="${barra}"></i></div>` : ""}
+    <div class="etichette">${x.mq ? `<span>${x.mq} m²</span>` : ""}<span>${GRUPPO[x.g] || ""}</span><span>Asta ${dataIt(x.d)}</span></div>
+    <p class="motivo lock">🔒 ${LUCCHETTO}</p>
+  </a>`;
+}
 function carta(x) {
+  if (!x.i) return cartaBloccata(x);
   const [disp, cls] = DISP[x.di] || ["", ""];
   const barra = x.sc != null ? Math.max(4, Math.min(100, x.sc)) : 0;
   return `<a class="carta" href="${scheda(x.i)}" target="_blank" rel="noopener">
@@ -110,6 +138,9 @@ function animaBarre(el) {
   requestAnimationFrame(() => el.querySelectorAll(".barretta i").forEach((i) => (i.style.width = `${i.dataset.w}%`)));
 }
 function riga(x) {
+  if (!x.i) return `<a class="riga" href="#prezzi"><span class="voto bloccato" title="Voto: solo Pro">🔒</span>
+    <span class="riga-testo"><b>${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""}</b> · ${esc(GRUPPO[x.g] || "Immobile")}${x.mq ? ` · ${x.mq} m²` : ""} · asta ${dataIt(x.d)}</span>
+    <span class="riga-prezzo">${euro(x.e)}${x.sc > 0 ? `<small>−${x.sc}% sulla stima</small>` : ""}</span></a>`;
   return `<a class="riga" href="${scheda(x.i)}" target="_blank" rel="noopener"><span class="voto ${classeVoto(x.v)}">${x.v ?? "–"}</span>
     <span class="riga-testo"><b>${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""}</b> · ${esc(x.t)} ${x.di === "L" ? "· <b style='color:#39d98a'>libero</b>" : ""} · asta ${dataIt(x.d)}</span>
     <span class="riga-prezzo">${euro(x.e)}${x.sc > 0 ? `<small>−${x.sc}% sulla stima</small>` : ""}</span></a>`;
@@ -129,8 +160,9 @@ document.addEventListener("pointerout", (e) => { const c = e.target.closest?.(".
 let TOP = null;
 async function principali() {
   TOP = await (await fetch("dati/top.json")).json();
+  if (await controllaPro()) { try { Object.assign(TOP, await proGet("/api/pro/top")); } catch {} }
   // nastro
-  const voci = TOP.nuove.map((x) => `<a href="${scheda(x.i)}" target="_blank" rel="noopener">🔔 ${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""} · ${euro(x.e)}${x.sc > 0 ? ` <b>−${x.sc}%</b>` : ""}</a>`).join("");
+  const voci = TOP.nuove.map((x) => `<a href="${x.i ? scheda(x.i) : "#prezzi"}"${x.i ? ' target="_blank" rel="noopener"' : ""}>🔔 ${esc(x.c)}${x.s ? ` (${esc(x.s)})` : ""} · ${euro(x.e)}${x.sc > 0 ? ` <b>−${x.sc}%</b>` : ""}</a>`).join("");
   $("#nastro").innerHTML = voci + voci;
   // filtri e griglia
   const gruppi = [...new Set(["casa", ...TOP.migliori.map((x) => x.g)])].filter((g) => TOP.migliori.some((x) => x.g === g)).concat("tutte");
@@ -165,19 +197,26 @@ async function cerca(cambioRegione = true) {
   if (cambioRegione) {
     if (!cacheReg.has(reg)) {
       $("#risultati").innerHTML = "<p class='carica'>Carico…</p>";
-      cacheReg.set(reg, await (await fetch(`dati/${slug(reg)}.json`)).json());
+      cacheReg.set(reg, PRO ? await proGet(`/api/pro/regione?r=${encodeURIComponent(reg)}`) : await (await fetch(`dati/${slug(reg)}.json`)).json());
     }
     const prov = [...new Set(cacheReg.get(reg).map((x) => x.p).filter(Boolean))].sort((a, b) => a.localeCompare(b, "it"));
     f.provincia.innerHTML = `<option value="">Tutte</option>` + prov.map((p) => `<option>${esc(p)}</option>`).join("");
     visibili = 30;
   }
   const max = Number(f.max.value) || null;
-  DATI = cacheReg.get(reg).filter((x) => (!f.gruppo.value || x.g === f.gruppo.value) && (!f.provincia.value || x.p === f.provincia.value) && (!max || (x.e && x.e <= max)) && (!f.liberi.checked || x.di === "L"));
+  DATI = cacheReg.get(reg).filter((x) => (!f.gruppo.value || x.g === f.gruppo.value) && (!f.provincia.value || x.p === f.provincia.value) && (!max || (x.e && x.e <= max)) && (!PRO || !f.liberi.checked || x.di === "L"));
+  if (!PRO) { disegnaRisultati(); return; }
   const o = f.ordina.value;
   DATI.sort(o === "sconto" ? (a, b) => (b.sc ?? -99) - (a.sc ?? -99) : o === "prezzo" ? (a, b) => (a.e ?? 1e12) - (b.e ?? 1e12) : o === "data" ? (a, b) => String(a.d).localeCompare(String(b.d)) : (a, b) => (b.v ?? 0) - (a.v ?? 0));
   disegnaRisultati();
 }
 function disegnaRisultati() {
+  if (!PRO) {
+    const campione = DATI.slice(0, 12);
+    $("#risultati").innerHTML = DATI.length ? `<p class="sotto">${DATI.length.toLocaleString("it-IT")} aste trovate · ne vedi ${campione.length} a caso</p>` + campione.map(riga).join("") + `<div class="cta-box"><div><b>Vuoi vederle tutte e capire quali conviene davvero?</b> Con Pro le vedi tutte, ordinate per voto, con stima del perito, libero/occupato, rischi e la scheda ufficiale con avviso di vendita e perizia.</div><a class="btn btn-oro" href="#prezzi">Sblocca con Pro</a></div>` : "<p class='carica'>Nessuna asta con questi filtri.</p>";
+    $("#altri").hidden = true;
+    return;
+  }
   $("#risultati").innerHTML = DATI.length ? `<p class="sotto">${DATI.length.toLocaleString("it-IT")} aste trovate</p>` + DATI.slice(0, visibili).map(riga).join("") : "<p class='carica'>Nessuna asta con questi filtri.</p>";
   $("#altri").hidden = DATI.length <= visibili;
 }

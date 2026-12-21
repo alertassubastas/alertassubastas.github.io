@@ -200,3 +200,8 @@ label.spunta input { width: auto; accent-color: var(--oro); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .rivela { opacity: 1; transform: none; }
 }
+
+/* Pro / contenuti bloccati */
+.voto.bloccato{background:rgba(255,255,255,.08);color:#f0c674;font-size:15px}
+.motivo.lock{color:#f0c674;opacity:.9}
+.carta.bloccata h3{min-height:0}

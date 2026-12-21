@@ -109,6 +109,8 @@ function leggi() {
 function mostra(j) {
   $("#stato").hidden = true; $("#conto").hidden = false;
   $("#chi").textContent = `${j.conto.email} · piano ${j.conto.piano === "pro" ? "Avvisi Pro" : "prova gratuita"}`;
+  try { localStorage.setItem("sottostima_t", TOKEN); } catch {}
+  if (!$("#vai-pro")) $("#chi").insertAdjacentHTML("afterend", `<p id="vai-pro"><a class="btn btn-oro" href="./?t=${encodeURIComponent(TOKEN)}#cerca">Vedi tutte le aste con i dati completi →</a></p>`);
   $("#pagamenti").hidden = !j.conto.pagamenti;
   $("#ricerche").innerHTML = "";
   (j.conto.ricerche.length ? j.conto.ricerche : [{}]).forEach(bloccoRicerca);

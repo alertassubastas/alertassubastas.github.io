@@ -193,13 +193,16 @@ async function info() {
   if (m) $("#cifra").innerHTML = `${esc(m[1])}<small>${m[2] ? "/" + esc(m[2].replace(/^al\s+/, "")) : ""}</small>`;
   const dopo = $("#dopo");
   if (dopo) { dopo.hidden = !INFO.dopo; if (INFO.dopo) dopo.textContent = `per i primi ${INFO.mesiLancio} mesi, poi ${INFO.dopo.replace(/\s*al\s+mese$/, "/mese")}`; }
-  if (INFO.attivo) {
+  // Prima i posti gratis di lancio; finiti quelli, l'abbonamento a pagamento.
+  if (!INFO.gratis?.aperta && INFO.attivo) {
+    document.querySelectorAll('a[href="#iscriviti"]').forEach((a) => { a.textContent = a.textContent.replace(/\s*gratis$/i, ""); });
     $("#iscr-occhiello").textContent = INFO.prova ? `${INFO.prova} giorni gratis` : "Avvisi Pro";
     $("#btn-iscr").textContent = INFO.prova ? `Prova ${INFO.prova} giorni gratis` : `Abbonati · ${INFO.prezzo}${INFO.dopo ? ` (primi ${INFO.mesiLancio} mesi)` : ""}`;
     $("#btn-piano").textContent = INFO.prova ? `Prova ${INFO.prova} giorni gratis` : "Abbonati";
     $("#iscr-testo").textContent = "Paghi in sicurezza con Stripe. Subito dopo imposti le tue ricerche e da domani mattina ricevi gli avvisi.";
     $("#lab-recesso").hidden = false; $("#form-iscr").recesso.required = true;
   } else if (INFO.gratis?.aperta) {
+    $("#lab-recesso").hidden = true; $("#form-iscr").recesso.required = false;
     $("#nastrino").textContent = `Gratis per i primi ${INFO.gratis.liberi}`;
     $("#btn-piano").textContent = "Prova gratis";
     $("#iscr-occhiello").textContent = `Lancio · restano ${INFO.gratis.liberi} posti gratis`;
@@ -219,7 +222,7 @@ $("#form-iscr").addEventListener("submit", async (e) => {
   try {
     if (!INFO) await info();
     if (!INFO) throw new Error("Il servizio è in manutenzione: riprova tra qualche minuto.");
-    if (INFO.attivo) {
+    if (INFO.attivo && !INFO.gratis?.aperta) {
       sessionStorage.setItem("ricerca", JSON.stringify(ricerca));
       const r = await chiama("/api/checkout", { method: "POST", body: JSON.stringify({ email: f.email.value, recesso: f.recesso.checked }) });
       location.href = r.url;

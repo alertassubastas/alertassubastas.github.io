@@ -192,7 +192,7 @@ async function info() {
   const m = String(INFO.prezzo).match(/^([\d.,]+\s*€)\s*(.*)$/);
   if (m) $("#cifra").innerHTML = `${esc(m[1])}<small>${m[2] ? "/" + esc(m[2].replace(/^al\s+/, "")) : ""}</small>`;
   const dopo = $("#dopo");
-  if (dopo) { dopo.hidden = !INFO.dopo; if (INFO.dopo) dopo.textContent = `per i primi ${INFO.mesiLancio} mesi, poi ${INFO.dopo.replace(/\s*al\s+mese$/, "/mese")}`; }
+  if (dopo) { dopo.hidden = !INFO.dopo; if (INFO.dopo) dopo.textContent = `per i primi ${INFO.mesiLancio} mesi, poi ${INFO.dopo.replace(/\s*al\s+mese$/, "/mese")} · IVA inclusa`; }
   // Prima i posti gratis di lancio; finiti quelli, l'abbonamento a pagamento.
   if (!INFO.gratis?.aperta && INFO.attivo) {
     document.querySelectorAll('a[href="#iscriviti"]').forEach((a) => { a.textContent = a.textContent.replace(/\s*gratis$/i, ""); });

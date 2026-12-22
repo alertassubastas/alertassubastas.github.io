@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Sitemap: https://alertassubastas.github.io/sitemap.xml
+Sitemap: https://alertassubastas.github.io/it/sitemap.xml

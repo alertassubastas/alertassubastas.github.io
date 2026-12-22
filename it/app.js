@@ -259,6 +259,8 @@ async function info() {
     $("#btn-piano").textContent = "Prova gratis";
     $("#iscr-occhiello").textContent = `Lancio · restano ${INFO.gratis.liberi} posti gratis`;
     $("#nota-prova").hidden = false;
+    const ph = $("#posti-hero");
+    if (ph) { ph.hidden = false; ph.innerHTML = `<b>Lancio:</b> restano <b>${INFO.gratis.liberi} posti gratis</b> su 25, senza carta. Poi ${esc(INFO.prezzo)}${INFO.dopo ? ` i primi ${INFO.mesiLancio} mesi` : ""}.`; }
   }
 }
 $("#form-iscr").addEventListener("submit", async (e) => {

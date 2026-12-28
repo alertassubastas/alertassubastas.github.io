@@ -275,7 +275,11 @@ $("#form-iscr").addEventListener("submit", async (e) => {
   };
   try {
     if (!INFO) await info();
-    if (!INFO) throw new Error("Il servizio è in manutenzione: riprova tra qualche minuto.");
+    if (!INFO) {
+      esito.className = "esito ko";
+      esito.innerHTML = 'Il servizio di iscrizione è in pausa per qualche minuto. Intanto ricevi 5 aste al giorno, gratis, sul <a href="https://t.me/sottostima" target="_blank" rel="noopener">canale Telegram</a>.';
+      return;
+    }
     if (INFO.attivo && !INFO.gratis?.aperta) {
       sessionStorage.setItem("ricerca", JSON.stringify(ricerca));
       const r = await chiama("/api/checkout", { method: "POST", body: JSON.stringify({ email: f.email.value, recesso: f.recesso.checked }) });
